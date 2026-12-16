@@ -6,7 +6,8 @@
 <title>Mi semana</title>
 <meta name="claude:search" content="Planificador semanal personal con asistente de IA que agenda eventos, acomoda tareas en huecos libres y propone el plan del día. Muestra la semana en columnas, tareas con prioridad, hábitos con racha y bloques fijos. Tiene micrófono para dictar, notificaciones y se instala en el inicio del iPhone. Puede mandar los eventos al Calendario del iPhone con avisos. El asistente entiende español escrito y agenda sin costo. Diseño de vidrio translúcido estilo liquid glass sobre un fondo de color. Agenda, organizador, planner, calendario semanal.">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-v2.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-v2-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mi semana">
@@ -464,7 +465,7 @@ $('nBtn').onclick=async()=>{
   nStatus();
 };
 async function notify(title,body,tag){
-  try{const r=swReg||await navigator.serviceWorker?.ready;if(r)await r.showNotification(title,{body,tag,icon:'icon-192.png',badge:'icon-192.png'});else new Notification(title,{body,tag})}catch{}
+  try{const r=swReg||await navigator.serviceWorker?.ready;if(r)await r.showNotification(title,{body,tag,icon:'icon-v2-192.png',badge:'icon-v2-192.png'});else new Notification(title,{body,tag})}catch{}
 }
 function checkNotif(){
   if(!nOk())return;
