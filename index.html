@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mi semana</title>
-<meta name="claude:search" content="Planificador semanal personal con asistente de IA que agenda eventos, acomoda tareas en huecos libres y propone el plan del día. Muestra la semana en columnas, tareas con prioridad, hábitos con racha y bloques fijos. Tiene micrófono para dictar, notificaciones y se instala en el inicio del iPhone. Puede mandar los eventos al Calendario del iPhone con avisos. Fuera de Claude el asistente funciona con una clave de API propia. Diseño de vidrio translúcido estilo liquid glass sobre un fondo de color. Agenda, organizador, planner, calendario semanal.">
+<meta name="claude:search" content="Planificador semanal personal con asistente de IA que agenda eventos, acomoda tareas en huecos libres y propone el plan del día. Muestra la semana en columnas, tareas con prioridad, hábitos con racha y bloques fijos. Tiene micrófono para dictar, notificaciones y se instala en el inicio del iPhone. Puede mandar los eventos al Calendario del iPhone con avisos. El asistente entiende español escrito y agenda sin costo. Diseño de vidrio translúcido estilo liquid glass sobre un fondo de color. Agenda, organizador, planner, calendario semanal.">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -155,7 +155,7 @@ dialog label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
   </section>
   <section class="g" id="chat">
     <h2>Asistente</h2>
-    <div id="msgs" aria-live="polite"><div class="m a">Hola. Dime qué quieres agendar o pídeme que planifique tu día. Puedo crear eventos, acomodar tus tareas en huecos libres y mover lo pendiente.</div></div>
+    <div id="msgs" aria-live="polite"><div class="m a">Hola. Escríbeme qué agendo, por ejemplo "cantar el 12 de enero a las 8 de la mañana" o "¿qué tengo mañana?". Escribe "ayuda" para ver más ejemplos.</div></div>
     <div class="chips" id="chips"></div>
     <form class="ask" id="ask"><button type="button" class="pill ic" id="mic" hidden aria-label="Dictar"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input class="in" id="q" placeholder="Ej. agéndame gimnasio 3 veces esta semana" autocomplete="off"><button class="pill pri ic" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
   </section>
@@ -208,8 +208,8 @@ dialog label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
   <div class="acts"><button type="button" class="pill" id="bAdd">Agregar bloque</button></div>
   </div>
   <div class="sec" id="kBox">
-  <h2>Asistente fuera de Claude</h2>
-  <p class="note" style="margin-top:0">Para usar el asistente cuando abres la app desde GitHub, pega tu clave de API de Anthropic. Se guarda solo en este navegador. El uso se cobra a tu cuenta de Anthropic.</p>
+  <h2>Asistente avanzado (opcional)</h2>
+  <p class="note" style="margin-top:0">El asistente ya funciona gratis con lo que le escribes. Si algún día quieres que entienda pedidos más complejos, puedes pegar aquí una clave de API de Anthropic; es opcional y su uso se cobra aparte.</p>
   <label for="kIn">Clave de API</label><input class="in" type="password" id="kIn" autocomplete="off" placeholder="sk-ant-…">
   <div class="acts"><button type="button" class="pill" id="kDel">Borrar clave</button><button type="button" class="pill" id="kSave">Guardar clave</button></div>
   <p class="note" id="kSt"></p>
@@ -508,6 +508,200 @@ $('instBox').hidden=inClaude;$('kBox').hidden=inClaude;
   }
 }
 
+/* ---------- asistente integrado (sin IA externa) ---------- */
+const NUM={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiuno:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,treintayuno:31,cuarenta:40,cincuenta:50};
+const MES={enero:0,febrero:1,marzo:2,abril:3,mayo:4,junio:5,julio:6,agosto:7,septiembre:8,setiembre:8,octubre:9,noviembre:10,diciembre:11};
+const DOW={lunes:0,martes:1,miercoles:2,jueves:3,viernes:4,sabado:5,domingo:6};
+const MESN=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const norm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[¿?¡!.,;]/g,' ').replace(/\btreinta y uno\b/g,'treintayuno').replace(/\s+/g,' ').trim();
+const nw=w=>/^\d+$/.test(w)?+w:NUM[w];
+const NW='(\\d{1,2}|'+Object.keys(NUM).join('|')+')';
+function hm12(h,m,mer,ctx){
+  if(mer==='am'||mer==='manana'||mer==='madrugada'){if(h===12)h=0}
+  else if(mer==='pm'||mer==='tarde'||mer==='noche'){if(h<12)h+=12}
+  else if(mer==='mediodia'){if(h<12&&h<6)h+=12}
+  else if(!ctx&&h>=1&&h<=6)h+=12; // "a las 3" sin más: tarde
+  return h*60+m;
+}
+function parseTimes(t){
+  // devuelve {start,end,rest}
+  let start=null,end=null,rest=t;
+  const mer='(?:\\s*(?:de la |en la |por la )?(manana|tarde|noche|madrugada|am|pm|a m|p m))?';
+  const one=`${NW}(?:(?::|\\.)(\\d{2})|\\s+y\\s+(media|cuarto)|\\s+menos\\s+cuarto)?`;
+  const rng=new RegExp(`\\b(?:de|desde)\\s+(?:las\\s+|la\\s+)?${one}${mer}\\s+(?:a|hasta)\\s+(?:las\\s+|la\\s+)?${one}${mer}`);
+  const hint=(t.match(/\b(?:esta|en la|por la|de la|de|en las|por las)\s+(noche|tarde|manana)s?\b(?!.*\b(?:a las|las)\b.*\bde la\b)/)||[])[1];
+  const val=(h,mm,frac,raw,merV,ctx)=>{if(!merV&&hint){merV=hint;ctx=true}let hh=nw(h);if(hh==null||hh>23)return null;let m=mm?+mm:frac==='media'?30:frac==='cuarto'?15:0;if(/menos cuarto/.test(raw)){hh-=1;m=45}const x=(merV||'').replace(' ','');return hh>12?hh*60+m:hm12(hh,m,x,ctx)};
+  let r=rest.match(rng);
+  if(r){const e=val(r[5],r[6],r[7],r[0].split(/ a | hasta /).pop(),r[8],!!r[8]);const s=val(r[1],r[2],r[3],r[0].split(/ a | hasta /)[0],r[4]||r[8],!!(r[4]||r[8]));if(s!=null&&e!=null){start=s;end=e>s?e:e+720<=1440&&e+720>s?e+720:null;rest=rest.replace(r[0],' ')}}
+  if(start==null){
+    const at=new RegExp(`\\b(?:a las|a la|para las|tipo|como a las|alrededor de las|las)\\s+${one}${mer}`);
+    const ampm=new RegExp(`\\b${one}\\s*(am|pm|a m|p m)\\b`),colon=new RegExp(`\\b(\\d{1,2}):(\\d{2})\\b${mer}`);
+    if((r=rest.match(at))||(r=rest.match(ampm))){const me=(r[4]||'').replace(' ','');start=val(r[1],r[2],r[3],r[0],me,!!me);if(start!=null)rest=rest.replace(r[0],' ')}
+    else if((r=rest.match(colon))){const h=+r[1],m=+r[2],me=(r[3]||'').replace(' ','');start=h>12?h*60+m:hm12(h,m,me,!!me);rest=rest.replace(r[0],' ')}
+  }
+  if(start==null&&/\bmediodia\b/.test(rest)){start=720;rest=rest.replace(/\b(a |al )?mediodia\b/,' ')}
+  // duración
+  let dur=null;const d=rest.match(new RegExp(`\\b(?:por|durante)?\\s*${NW}\\s*(horas?|hrs?|h|minutos?|mins?)\\b`))||rest.match(/\b(?:por|durante)\s+(media)\s+hora\b/);
+  if(d){if(d[1]==='media')dur=30;else{const n=nw(d[1]);if(n)dur=/^m/.test(d[2])?n:n*60}rest=rest.replace(d[0],' ')}
+  if(/\b(?:por|durante)?\s*(una|1)\s+hora y media\b/.test(rest)){dur=90;rest=rest.replace(/\b(?:por|durante)?\s*(una|1)\s+hora y media\b/,' ')}
+  if(start!=null&&end==null&&dur)end=start+dur;
+  return{start,end,dur,rest};
+}
+function parseDates(t,base){
+  // devuelve {dates:[ymd], week:bool, rest}
+  const b=new Date(base.getFullYear(),base.getMonth(),base.getDate());
+  let rest=t,dates=[],week=null;
+  const take=(re,fn)=>{const m=rest.match(re);if(m){const v=fn(m);if(v){rest=rest.replace(m[0],' ');return v}}return null};
+  let v;
+  if((v=take(/\bpasado manana\b/,()=>[addD(b,2)])))dates=v;
+  else if((v=take(/\b(?:el dia de )?hoy\b|\besta (?:tarde|noche|manana)\b/,()=>[b])))dates=v;
+  else if((v=take(/(?<!\b(?:la|las) )\bmanana\b/,()=>[addD(b,1)])))dates=v;
+  if(!dates.length&&(v=take(new RegExp(`\\b(?:el\\s+)?(?:(?:${Object.keys(DOW).join('|')})\\s+)?${NW}\\s+de\\s+(${Object.keys(MES).join('|')})(?:\\s+(?:de|del)\\s+(\\d{4}))?`),m=>{const dd=nw(m[1]);if(!dd||dd>31)return null;let y=m[3]?+m[3]:b.getFullYear();let x=new Date(y,MES[m[2]],dd);if(!m[3]&&x<b)x=new Date(y+1,MES[m[2]],dd);return[x]})))dates=v;
+  if(!dates.length&&(v=take(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/,m=>{let y=m[3]?(+m[3]<100?2000+ +m[3]:+m[3]):b.getFullYear();let x=new Date(y,+m[2]-1,+m[1]);if(!m[3]&&x<b)x=new Date(y+1,+m[2]-1,+m[1]);return isNaN(x)?null:[x]})))dates=v;
+  if(!dates.length){
+    const re=new RegExp(`\\b(?:(?:el|este|esta|los|cada|todos los)\\s+)?(${Object.keys(DOW).join('|')})(?:\\s+(?:que viene|proximo|siguiente))?(?:\\s+y\\s+(?:el\\s+)?(${Object.keys(DOW).join('|')}))*`,'g');
+    const all=rest.match(re);
+    if(all){
+      const names=[...new Set(all.join(' ').match(new RegExp(Object.keys(DOW).join('|'),'g')))];
+      const next=/proximo|que viene|siguiente/.test(all.join(' '))||/\b(la )?(proxima|siguiente) semana\b/.test(rest);
+      const mon=addD(b,-((b.getDay()+6)%7));
+      dates=names.map(n=>{let x=addD(mon,DOW[n]+(next?7:0));if(x<b)x=addD(x,7);return x});
+      all.forEach(a=>rest=rest.replace(a,' '));
+    }
+  }
+  if(!dates.length&&(v=take(/\b(?:el(?:\s+dia)?)\s+(\d{1,2})\b(?!\s*(?:de la|:|am|pm|horas?|veces))/,m=>{const dd=+m[1];if(dd<1||dd>31)return null;let x=new Date(b.getFullYear(),b.getMonth(),dd);if(x<b)x=new Date(b.getFullYear(),b.getMonth()+1,dd);return[x]})))dates=v;
+  if((v=take(/\b(?:la\s+)?(?:proxima|siguiente)\s+semana\b|\bla semana que viene\b/,()=>'next')))week='next';
+  else if((v=take(/\besta semana\b|\bla semana\b/,()=>'this')))week='this';
+  return{dates:dates.map(ymd),week,rest};
+}
+const STOP=/\b(?:ya (?:hice|termine|fui a|fui)|marca(?:r)? (?:como )?hech[oa]|(?:borra|elimina|cancela|quita)(?:me|r|lo)?|agendame|agenda(?:me|r|lo)?|apunta(?:me|r)?|anota(?:me|r)?|pon(?:me|er)?|programa(?:me|r)?|registra(?:r)?|crea(?:r|me)?|agrega(?:r|me)?|anade|recuerdame|recordarme|quiero|necesito|tengo que|tengo|voy a|me toca|hay algun evento|hay algo|un evento|evento|porfa(?:vor)?|por favor|oye|bro|plis|please|el dia|de la|para ir a|para|ir a|que|en la|en el)\b/g;
+function origTitle(title,raw){
+  const toks=raw.replace(/[¿?¡!.,;]/g,' ').split(/\s+/).filter(Boolean);const used=new Set();
+  const out=title.split(' ').map(w=>{const i=toks.findIndex((o,j)=>!used.has(j)&&norm(o)===w);if(i<0)return w;used.add(i);return toks[i]});
+  const x=out.join(' ');return x.charAt(0).toUpperCase()+x.slice(1);
+}
+function cleanTitle(t){
+  let x=' '+t+' ';
+  x=x.replace(STOP,' ').replace(/\b(?:a las|las|a la|de|del|el|la|los|y|a|en|con)\s*$/g,' ').replace(/^\s*(?:a|de|el|la|los|las|y|un|una|en)\s+/g,' ').replace(/\s+/g,' ').trim();
+  x=x.replace(/^(?:a|de|el|la|los|las|y|un|una|en)\s+/,'').replace(/\s+(?:a|de|el|la|los|las|y|en|con|para)$/,'').trim();
+  return x;
+}
+function parseMsg(q,base=new Date()){
+  const t=norm(q);
+  const o={raw:q,t};
+  if(/^(hola|buenas|que onda|hey|holi)\b/.test(t)&&t.split(' ').length<=3)return{...o,intent:'hola'};
+  if(/\b(ayuda|que puedes hacer|como funciona|como te uso)\b/.test(t))return{...o,intent:'ayuda'};
+  if(/\bplanifica|organiza(?:me)? (?:el|mi) dia|plan del dia\b/.test(t))return{...o,intent:'plan'};
+  if(/\bmueve|reagenda|recorre\b/.test(t)&&/\bpendiente|atrasad|no hice\b/.test(t))return{...o,intent:'mover'};
+  if(/\brevision|resumen\b/.test(t)&&/\bsemana\b/.test(t))return{...o,intent:'revision'};
+  const del=/\b(borra|elimina|cancela|quita)(?:me|r|lo)?\b/.test(t);
+  const done=/\b(ya (?:hice|termine|fui)|marca(?:r)? (?:como )?hech[oa]|complet[eé])\b/.test(t);
+  const free=/\b(libre|huecos?|disponible|espacio)\b/.test(t);
+  const isTask=/^(?:agrega(?:r)?\s+|anota(?:r)?\s+|nueva\s+)?(?:una\s+)?(tarea|pendiente)s?\b/.test(t)||/\bcomo tarea\b/.test(t);
+  const times=parseTimes(t);
+  const dts=parseDates(times.rest,base);
+  dts.rest=dts.rest.replace(/\b(?:en|por|de)\s+las?\s+(?:noche|tarde|manana)s?\b/g,' ');
+  let rest=dts.rest;
+  let reps=null;const rp=rest.match(new RegExp(`\\b${NW}\\s+veces\\b`));if(rp){reps=nw(rp[1]);rest=rest.replace(rp[0],' ')}
+  if(/\btodos los dias\b|\bdiario\b|\bcada dia\b/.test(rest)){reps=7;rest=rest.replace(/\btodos los dias\b|\bdiario\b|\bcada dia\b/,' ')}
+  let prio=null;const pm=rest.match(/\b(?:prioridad\s+)?(alta|media|baja)(?:\s+prioridad)?\b|\burgente\b|\bimportante\b/);if(pm){prio=pm[1]||'alta';rest=rest.replace(pm[0],' ')}
+  rest=rest.replace(/\b(tareas?|pendientes?|como tarea)\b/g,' ');
+  const title=cleanTitle(rest);
+  const query=/^(?:que|cuales?|cuando|hay|tengo algo|tengo eventos|muestrame|dime|ver|ensename)\b/.test(t)&&!/\b(agenda|agendame|pon|programa|apunta|anota|crea)\b/.test(t);
+  const base2={...o,start:times.start,end:times.end,dur:times.dur,dates:dts.dates,week:dts.week,reps,prio,title,nice:title?origTitle(title,q):''};
+  if(del)return{...base2,intent:'borrar'};
+  if(done)return{...base2,intent:'hecho'};
+  if(free&&!title.replace(/\b(libre|huecos?|disponible|espacio|tengo|hay|algun|ratos?)\b/g,'').trim())return{...base2,intent:'libre'};
+  if(isTask)return{...base2,intent:'tarea'};
+  // consulta pura: sin título útil
+  const titleUseful=title&&title.replace(/\b(algo|algun|alguno|eventos?|que|planes?|hacer|agenda|pendiente|libre|tengo|hay|ver|mi|mis)\b/g,'').trim().length>1;
+  if(query&&!(titleUseful&&times.start!=null))return{...base2,intent:'ver'};
+  if(!titleUseful)return{...base2,intent:query||dts.dates.length||dts.week?'ver':'nada'};
+  return{...base2,intent:'crear'};
+}
+const fmtH=m=>{let h=Math.floor(m/60),mm=m%60,s=h<12?'am':'pm';h=h%12||12;return h+(mm?':'+pad(mm):'')+' '+s};
+const fmtD=d=>{const x=parse(d),t=today();if(d===t)return'hoy';if(d===ymd(addD(parse(t),1)))return'mañana';return DAYL[dow(d)]+' '+x.getDate()+' de '+MESN[x.getMonth()]};
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+function listDay(d){const ev=evOn(d);return ev.length?ev.map(e=>'• '+fmtH(toMin(e.start))+' '+e.title+(e.done?' (hecho)':'')).join('\n'):'Nada agendado.'}
+function localAsk(q){
+  const p=parseMsg(q);
+  const t=today();
+  const wk=w=>{const m=addD(monday(new Date()),w==='next'?7:0);return[...Array(7)].map((_,i)=>ymd(addD(m,i)))};
+  switch(p.intent){
+    case'hola':return'¡Hola! Dime qué agendo. Por ejemplo: "cantar el 12 de enero a las 8 de la mañana" o "¿qué tengo el jueves?".';
+    case'ayuda':return'Puedo:\n• Agendar: "dentista el viernes a las 5 pm por 1 hora"\n• Repetir: "gimnasio 3 veces esta semana a las 7 am"\n• Consultar: "¿qué tengo mañana?", "¿qué tengo libre hoy?"\n• Tareas: "tarea estudiar inglés prioridad alta 2 horas"\n• Borrar: "cancela dentista"\n• Planificar: "planifica mi día" o "mueve lo pendiente"';
+    case'ver':{
+      const ds=p.dates.length?p.dates:p.week?wk(p.week):[t];
+      if(ds.length===1){const d=ds[0];const ev=evOn(d);if(p.start!=null){const hit=ev.filter(e=>toMin(e.start)<=p.start&&toMin(e.end)>p.start||toMin(e.start)===p.start);return hit.length?cap(fmtD(d))+' a las '+fmtH(p.start)+' tienes: '+hit.map(e=>e.title).join(', ')+'.':cap(fmtD(d))+' a las '+fmtH(p.start)+' no tienes nada. Si quieres, dime qué agendo ahí.'}
+        return cap(fmtD(d))+':\n'+listDay(d)}
+      const lines=ds.map(d=>{const ev=evOn(d);return ev.length?cap(fmtD(d))+': '+ev.map(e=>fmtH(toMin(e.start))+' '+e.title).join(', '):null}).filter(Boolean);
+      return lines.length?lines.join('\n'):'No tienes nada agendado '+(p.week==='next'?'la próxima semana':'esta semana')+'.';
+    }
+    case'libre':{
+      const d=p.dates[0]||t;const f=free(d,30);
+      return f.length?'Huecos libres '+fmtD(d)+':\n'+f.map(([a,b])=>'• '+fmtH(a)+' a '+fmtH(b)).join('\n'):'No te quedan huecos libres '+fmtD(d)+'.';
+    }
+    case'tarea':{
+      if(!p.title)return'¿Cómo se llama la tarea? Ejemplo: "tarea estudiar inglés 1 hora prioridad alta".';
+      const tk={id:uid(),kind:'task',title:p.nice,prio:p.prio||'media',mins:p.dur||60,done:false,created:Date.now()};put(tk);
+      let msg='Anoté la tarea "'+tk.title+'" con prioridad '+tk.prio+'.';
+      if(p.dates.length||p.start!=null){const r=scheduleTask(tk.id,p.dates[0]);if(!r.error)msg+=' La acomodé '+fmtD(r.date)+' a las '+fmtH(toMin(r.start))+'.'}
+      return msg;
+    }
+    case'borrar':{
+      if(!p.title)return'¿Qué borro? Dime el nombre, por ejemplo "cancela dentista".';
+      const k=norm(p.title);const c=[...all('event'),...all('task'),...all('habit')].filter(i=>norm(i.title).includes(k)&&(!p.dates.length||i.date===p.dates[0])).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+      const up=c.filter(i=>!i.date||i.date>=t);const it=(up[0]||c[0]);
+      if(!it)return'No encontré nada que se llame "'+p.title+'".';
+      del(it.id);return'Borré "'+it.title+'"'+(it.date?' del '+fmtD(it.date):'')+'. Puedes deshacerlo abajo.';
+    }
+    case'hecho':{
+      const k=norm(p.title||'');const it=[...all('event'),...all('task')].filter(i=>!i.done&&k&&norm(i.title).includes(k)).sort((a,b)=>Math.abs(parse(a.date||t)-parse(t))-Math.abs(parse(b.date||t)-parse(t)))[0];
+      if(!it)return'No encontré cuál marcar. Dime el nombre, por ejemplo "ya hice gimnasio".';
+      toggleDone(it.id);return'¡Bien! Marqué "'+it.title+'" como hecho.';
+    }
+    case'mover':{
+      const lt=all('event').filter(late);if(!lt.length)return'No tienes pendientes atrasados. ¡Vas al día!';
+      const out=[];for(const e of lt){const r=moveLate(e.id);if(r)out.push('• '+e.title+' → '+fmtD(r.date)+' '+fmtH(toMin(r.start)))}
+      return out.length?'Moví lo pendiente:\n'+out.join('\n'):'No encontré huecos libres para moverlo.';
+    }
+    case'plan':{
+      const tk=all('task').filter(x=>!x.done&&!(x.sched&&S.items.get(x.sched))).sort((a,b)=>(PR[a.prio]-PR[b.prio])||(a.created||0)-(b.created||0)).slice(0,3);
+      const out=[];for(const x of tk){const r=scheduleTask(x.id,t);if(!r.error&&r.date===t)out.push('• '+fmtH(toMin(r.start))+' '+x.title)}
+      const ev=evOn(t).filter(e=>!e.done&&toMin(e.end)>nowMin());
+      let msg=ev.length?'Tu día:\n'+ev.map(e=>'• '+fmtH(toMin(e.start))+' '+e.title).join('\n'):'Hoy no tienes nada más agendado.';
+      if(out.length)msg+='\n\nAcomodé tus prioridades en tus huecos libres.';else if(!tk.length)msg+='\n\nAgrega tareas y las acomodo en tus huecos libres.';
+      return msg;
+    }
+    case'revision':{
+      const ds=wk('this');const ev=ds.flatMap(evOn);const hechos=ev.filter(e=>e.done).length;const pend=ev.filter(late);
+      const tk=all('task');
+      return'Esta semana: '+hechos+' de '+ev.length+' eventos hechos, '+tk.filter(x=>x.done).length+' de '+tk.length+' tareas completas.'+(pend.length?'\nQuedaron pendientes: '+pend.map(e=>e.title).join(', ')+'. Dime "mueve lo pendiente" y los acomodo.':'\nNo quedó nada atrasado. ¡Muy bien!');
+    }
+    case'crear':{
+      const title=p.nice;
+      let ds=p.dates.slice();
+      if(p.reps&&ds.length<p.reps){const pool=(p.week?wk(p.week):wk('this')).filter(d=>d>=t);let i=0;const want=p.reps;if(p.start!=null&&p.start<=nowMin())pool.splice(pool.indexOf(t)>-1?pool.indexOf(t):pool.length,pool.indexOf(t)>-1?1:0);const cand=pool.length>=want?pool:[...pool,...wk('next')];const step=Math.max(1,Math.floor(cand.length/want));ds=[];for(let k=0;k<cand.length&&ds.length<want;k+=step)ds.push(cand[k]);i=0;while(ds.length<want&&i<cand.length){if(!ds.includes(cand[i]))ds.push(cand[i]);i++}ds.sort()}
+      if(!ds.length)ds=[p.week?wk(p.week).find(d=>d>=t)||wk(p.week)[0]:t];
+      const dur=p.end!=null&&p.start!=null?p.end-p.start:(p.dur||60);
+      const made=[],fail=[];
+      for(const d of ds){
+        let s=p.start;
+        if(s==null){const f=free(d,dur);if(!f.length){fail.push(d);continue}s=f[0][0]}
+        else if(d===t&&s<nowMin()&&!p.dates.length&&!p.week){const nd=ymd(addD(parse(t),1));const e={id:uid(),kind:'event',title,date:nd,start:toT(s),end:toT(Math.min(s+dur,1439)),color:'aqua',done:false};put(e);made.push(e);continue}
+        const e={id:uid(),kind:'event',title,date:d,start:toT(s),end:toT(Math.min(s+dur,1439)),color:'aqua',done:false};put(e);made.push(e);
+      }
+      if(!made.length)return'No encontré hueco libre para "'+title+'". Dime una hora, por ejemplo "a las 6 pm".';
+      const choques=made.filter(e=>evOn(e.date).some(o=>o.id!==e.id&&toMin(o.start)<toMin(e.end)&&toMin(o.end)>toMin(e.start)));
+      let msg=made.length===1?'Listo, agendé "'+title+'" '+fmtD(made[0].date)+' de '+fmtH(toMin(made[0].start))+' a '+fmtH(toMin(made[0].end))+'.':'Listo, agendé "'+title+'":\n'+made.map(e=>'• '+cap(fmtD(e.date))+', '+fmtH(toMin(e.start))).join('\n');
+      if(choques.length)msg+='\nOjo: se cruza con otro evento '+fmtD(choques[0].date)+'.';
+      if(fail.length)msg+='\nNo hubo hueco '+fail.map(fmtD).join(', ')+'.';
+      return msg;
+    }
+    default:return'No te entendí bien. Prueba con algo como "agenda cantar el 12 de enero a las 8 de la mañana" o "¿qué tengo mañana?". Escribe "ayuda" para ver ejemplos.';
+  }
+}
+
 /* ---------- assistant ---------- */
 const CHIPS=[['Planifica mi día','Planifica mi día de hoy: revisa mi agenda, mis tareas pendientes y mis huecos libres. Propón un horario con mis 3 prioridades y agéndalo.'],['¿Qué tengo libre hoy?','¿Qué huecos libres tengo hoy?'],['Mueve lo pendiente','Mueve a huecos libres los eventos pasados que no marqué como hechos.'],['Revisión de la semana','Haz la revisión de mi semana: qué cumplí, qué quedó pendiente y cómo acomodarías lo pendiente. No agendes nada hasta que te lo confirme.']];
 $('chips').innerHTML=CHIPS.map((c,i)=>`<button type="button" data-i="${i}">${c[0]}</button>`).join('');
@@ -592,7 +786,7 @@ async function ask(q){
   const out=bubble('a','Pensando…');
   const sm=await getSample();
   if(!sm){
-    if(!getKey()){out.className='m n';out.textContent='Para que el asistente agende aquí, primero guarda tu clave de API de Anthropic. ';const b=document.createElement('button');b.type='button';b.className='sm';b.textContent='Poner mi clave';b.onclick=openKey;out.append(b);msgs.pop();busyAsk=false;$('q').value=q;return}
+    if(!getKey()){let t;try{t=localAsk(q)}catch(e){t='No te entendí bien. Escribe "ayuda" para ver ejemplos.'}out.textContent=t;msgs.push({role:'assistant',content:t});busyAsk=false;saveHot();return}
     try{const t=await apiAsk(q,out);out.textContent=t;msgs.push({role:'assistant',content:t});busyAsk=false}
     catch(e){msgs.pop();out.className='m n';out.textContent=e?.msg||'No pude responder. Intenta de nuevo.';busyAsk=false}
     saveHot();return;
