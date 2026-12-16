@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mi semana</title>
-<meta name="claude:search" content="Planificador semanal personal con asistente de IA que agenda eventos, acomoda tareas en huecos libres y propone el plan del día. Muestra la semana en columnas, tareas con prioridad, hábitos con racha y bloques fijos. Fuera de Claude el asistente funciona con una clave de API propia. Diseño de vidrio translúcido estilo liquid glass sobre un fondo de color. Agenda, organizador, planner, calendario semanal.">
+<meta name="claude:search" content="Planificador semanal personal con asistente de IA que agenda eventos, acomoda tareas en huecos libres y propone el plan del día. Muestra la semana en columnas, tareas con prioridad, hábitos con racha y bloques fijos. Puede mandar los eventos al Calendario del iPhone con avisos. Fuera de Claude el asistente funciona con una clave de API propia. Diseño de vidrio translúcido estilo liquid glass sobre un fondo de color. Agenda, organizador, planner, calendario semanal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -139,7 +139,7 @@ dialog label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
     <form class="ask" id="ask"><input class="in" id="q" placeholder="Ej. agéndame gimnasio 3 veces esta semana" autocomplete="off"><button class="pill pri ic" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
   </section>
   <section class="g" id="weekBox">
-    <div class="wk-h"><h2 id="wkT">Esta semana</h2></div>
+    <div class="wk-h"><h2 id="wkT">Esta semana</h2><button type="button" class="sm cal" id="calWeek" hidden>Enviar al Calendario</button></div>
     <div class="week" id="week"></div>
   </section>
   <section class="g" id="tasks">
@@ -161,7 +161,7 @@ dialog label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
   <label for="eDate">Fecha</label><input class="in" type="date" id="eDate" required>
   <div class="two"><div><label for="eStart">Empieza</label><input class="in" type="time" id="eStart" required step="300"></div><div><label for="eEnd">Termina</label><input class="in" type="time" id="eEnd" required step="300"></div></div>
   <label for="eCol">Color</label><select class="in" id="eCol"><option value="aqua">Azul</option><option value="acc">Coral</option><option value="pink">Rosa</option><option value="mint">Menta</option><option value="amber">Ámbar</option></select>
-  <div class="acts"><button type="button" class="pill" id="eDel">Eliminar</button><button type="button" class="pill" id="eCancel">Cancelar</button><button class="pill pri" id="eSave">Guardar</button></div>
+  <div class="acts"><button type="button" class="pill cal" id="eCal" hidden>Al Calendario</button><button type="button" class="pill" id="eDel">Eliminar</button><button type="button" class="pill" id="eCancel">Cancelar</button><button class="pill pri" id="eSave">Guardar</button></div>
 </form></dialog>
 
 <dialog id="dCfg"><form class="g" id="fCfg" method="dialog">
@@ -172,6 +172,9 @@ dialog label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
   <div class="two"><div><label for="bStart">Desde</label><input class="in" type="time" id="bStart" value="09:00"></div><div><label for="bEnd">Hasta</label><input class="in" type="time" id="bEnd" value="18:00"></div></div>
   <label>Días</label><div class="wd" id="bDays"></div>
   <div class="acts"><button type="button" class="pill" id="bAdd">Agregar bloque</button></div>
+  <h2 style="margin-top:18px">Avisos</h2>
+  <label for="cAlarm">Avisarme antes de cada evento</label><select class="in" id="cAlarm"><option value="0">A la hora</option><option value="5">5 min antes</option><option value="10">10 min antes</option><option value="15">15 min antes</option><option value="30">30 min antes</option><option value="60">1 h antes</option></select>
+  <p class="note">Los avisos llegan cuando mandas tus eventos al Calendario del iPhone con "Enviar al Calendario".</p>
   <h2 style="margin-top:18px">Mi día</h2>
   <div class="two"><div><label for="cStart">Empieza a las</label><input class="in" type="time" id="cStart"></div><div><label for="cEnd">Termina a las</label><input class="in" type="time" id="cEnd"></div></div>
   <div id="kBox">
@@ -208,7 +211,7 @@ const today=()=>ymd(new Date());
 const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
 const isT=t=>/^\d{2}:\d{2}$/.test(t||'');const isD=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'');
 
-const S={items:new Map(),cfg:{dayStart:'07:00',dayEnd:'22:00'},week:0,loaded:false};
+const S={items:new Map(),cfg:{dayStart:'07:00',dayEnd:'22:00',alarm:10},week:0,loaded:false};
 let db=null,mode='wait',chain={},msgs=[],sample=null,lastDel=null,editId=null,busyAsk=false;
 
 const all=k=>[...S.items.values()].filter(i=>i.kind===k);
@@ -344,7 +347,7 @@ function openEv(id,date){
   if(!e){const f=free(t,60);st=f.length?toT(f[0][0]):'09:00'}
   $('dEvT').textContent=e?'Editar evento':'Nuevo evento';
   $('eTitle').value=e?.title||'';$('eDate').value=e?.date||t;$('eStart').value=st;$('eEnd').value=e?.end||toT(Math.min(toMin(st)+60,1439));$('eCol').value=e?.color||'aqua';
-  $('eDel').style.display=e?'':'none';$('dEv').showModal();$('eTitle').focus();
+  $('eDel').style.display=e?'':'none';$('eCal').hidden=inClaude||!e;$('dEv').showModal();$('eTitle').focus();
 }
 $('fEv').onsubmit=ev=>{ev.preventDefault();
   const s=$('eStart').value,en=$('eEnd').value;
@@ -380,10 +383,32 @@ $('hList').onclick=e=>{
   const log={...(h.log||{})};if(log[b.dataset.d])delete log[b.dataset.d];else log[b.dataset.d]=1;put({...h,log});
 };
 $('bDays').innerHTML=DAYS.map((d,i)=>`<label><input type="checkbox" id="bd${i}" value="${i}"${i<5?' checked':''}>${d}</label>`).join('');
-$('cfg').onclick=()=>{$('kSt').textContent=getKey()?'Ya tienes una clave guardada en este navegador.':'';$('cStart').value=S.cfg.dayStart;$('cEnd').value=S.cfg.dayEnd;renderBlocks();$('dCfg').showModal()};
+$('cfg').onclick=()=>{$('cAlarm').value=String(S.cfg.alarm??10);$('kSt').textContent=getKey()?'Ya tienes una clave guardada en este navegador.':'';$('cStart').value=S.cfg.dayStart;$('cEnd').value=S.cfg.dayEnd;renderBlocks();$('dCfg').showModal()};
 $('bAdd').onclick=()=>{const t=$('bTitle').value.trim();const days=[...$('bDays').querySelectorAll('input:checked')].map(x=>+x.value);if(!t||!days.length){$('bTitle').reportValidity();return}put({id:uid(),kind:'block',title:t,start:$('bStart').value,end:$('bEnd').value,days});$('bTitle').value='';renderBlocks()};
 $('bList').onclick=e=>{const b=e.target.closest('[data-act=bdel]');if(!b)return;del(b.closest('[data-id]').dataset.id);renderBlocks()};
-$('fCfg').onsubmit=e=>{e.preventDefault();const s=$('cStart').value,en=$('cEnd').value;if(isT(s)&&isT(en)&&toMin(en)>toMin(s)&&(s!==S.cfg.dayStart||en!==S.cfg.dayEnd)){S.cfg={...S.cfg,dayStart:s,dayEnd:en};saveCfg();render()}$('dCfg').close()};
+$('fCfg').onsubmit=e=>{e.preventDefault();const s=$('cStart').value,en=$('cEnd').value;const al=+$('cAlarm').value;if(isT(s)&&isT(en)&&toMin(en)>toMin(s)&&(s!==S.cfg.dayStart||en!==S.cfg.dayEnd||al!==S.cfg.alarm)){S.cfg={...S.cfg,dayStart:s,dayEnd:en,alarm:al};saveCfg();render()}$('dCfg').close()};
+
+/* ---------- calendario del iPhone (.ics) ---------- */
+const inClaude=!!window.claude?.use;
+document.querySelectorAll('.cal').forEach(b=>b.hidden=inClaude);
+const icsEsc=t=>String(t).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+const icsDT=(d,t)=>d.replace(/-/g,'')+'T'+t.replace(':','')+'00';
+function icsFor(evs){
+  const n=new Date(),stamp=n.getUTCFullYear()+pad(n.getUTCMonth()+1)+pad(n.getUTCDate())+'T'+pad(n.getUTCHours())+pad(n.getUTCMinutes())+pad(n.getUTCSeconds())+'Z';
+  const al=Math.max(0,+(S.cfg.alarm??10));
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mi semana//ES','CALSCALE:GREGORIAN','METHOD:PUBLISH'];
+  for(const e of evs)L.push('BEGIN:VEVENT','UID:'+e.id+'@mi-semana','DTSTAMP:'+stamp,'DTSTART:'+icsDT(e.date,e.start),'DTEND:'+icsDT(e.date,e.end),'SUMMARY:'+icsEsc(e.title),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(e.title),'TRIGGER:'+(al?'-PT'+al+'M':'PT0M'),'END:VALARM','END:VEVENT');
+  L.push('END:VCALENDAR');return L.join('\r\n')+'\r\n';
+}
+function sendCal(evs,name){
+  if(!evs.length){toast('No hay eventos próximos para enviar',false);return}
+  const url=URL.createObjectURL(new Blob([icsFor(evs)],{type:'text/calendar;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download=name+'.ics';document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  toast('Toca "Agregar todo" para guardarlos en tu Calendario',false);
+}
+$('calWeek').onclick=()=>{const t=today(),n=nowMin();sendCal(weekDates().flatMap(evOn).filter(e=>!e.done&&(e.date>t||(e.date===t&&toMin(e.start)>n))),'mi-semana')};
+$('eCal').onclick=()=>{const e=S.items.get(editId);if(e)sendCal([e],'evento')};
 
 /* ---------- assistant ---------- */
 const CHIPS=[['Planifica mi día','Planifica mi día de hoy: revisa mi agenda, mis tareas pendientes y mis huecos libres. Propón un horario con mis 3 prioridades y agéndalo.'],['¿Qué tengo libre hoy?','¿Qué huecos libres tengo hoy?'],['Mueve lo pendiente','Mueve a huecos libres los eventos pasados que no marqué como hechos.'],['Revisión de la semana','Haz la revisión de mi semana: qué cumplí, qué quedó pendiente y cómo acomodarías lo pendiente. No agendes nada hasta que te lo confirme.']];
