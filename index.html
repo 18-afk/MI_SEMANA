@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mi semana</title>
-<meta name="claude:search" content="Planificador semanal personal con asistente de IA que agenda eventos, acomoda tareas en huecos libres y propone el plan del día. Muestra la semana en columnas, tareas con prioridad, hábitos con racha y bloques fijos. Se le puede dictar y contesta en voz alta; fuera de Claude funciona con una clave de API propia. Diseño de vidrio translúcido estilo liquid glass sobre un fondo de color. Agenda, organizador, planner, calendario semanal.">
+<meta name="claude:search" content="Planificador semanal personal con asistente de IA que agenda eventos, acomoda tareas en huecos libres y propone el plan del día. Muestra la semana en columnas, tareas con prioridad, hábitos con racha y bloques fijos. Fuera de Claude el asistente funciona con una clave de API propia. Diseño de vidrio translúcido estilo liquid glass sobre un fondo de color. Agenda, organizador, planner, calendario semanal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -105,7 +105,6 @@ dialog label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 .wd{display:flex;gap:6px;flex-wrap:wrap}.wd label{margin:0;display:flex;align-items:center;gap:4px;min-height:36px;padding:0 10px;border-radius:12px;border:1px solid var(--line);color:var(--ink);font-size:14px}
 #toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:8px 8px 8px 18px;border-radius:999px;display:none;align-items:center;gap:10px;z-index:20}
 #toast.on{display:flex}
-#mic.rec{background:var(--acc);color:#fff}#voz[aria-pressed=true]{background:var(--aqua);color:#fff}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
 @media(prefers-reduced-motion:no-preference){.pill,.it,.chips button{transition:transform .15s}.pill:active,.chips button:active{transform:scale(.96)}}
 </style>
@@ -134,10 +133,10 @@ dialog label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
     <p class="note" id="tBarTx"></p>
   </section>
   <section class="g" id="chat">
-    <div class="wk-h"><h2>Asistente</h2><button type="button" class="sm" id="voz" hidden aria-pressed="false">Voz apagada</button></div>
+    <h2>Asistente</h2>
     <div id="msgs" aria-live="polite"><div class="m a">Hola. Dime qué quieres agendar o pídeme que planifique tu día. Puedo crear eventos, acomodar tus tareas en huecos libres y mover lo pendiente.</div></div>
     <div class="chips" id="chips"></div>
-    <form class="ask" id="ask"><button type="button" class="pill ic" id="mic" hidden aria-label="Dictar"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input class="in" id="q" placeholder="Ej. agéndame gimnasio 3 veces esta semana" autocomplete="off"><button class="pill pri ic" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+    <form class="ask" id="ask"><input class="in" id="q" placeholder="Ej. agéndame gimnasio 3 veces esta semana" autocomplete="off"><button class="pill pri ic" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
   </section>
   <section class="g" id="weekBox">
     <div class="wk-h"><h2 id="wkT">Esta semana</h2></div>
@@ -390,7 +389,7 @@ $('fCfg').onsubmit=e=>{e.preventDefault();const s=$('cStart').value,en=$('cEnd')
 const CHIPS=[['Planifica mi día','Planifica mi día de hoy: revisa mi agenda, mis tareas pendientes y mis huecos libres. Propón un horario con mis 3 prioridades y agéndalo.'],['¿Qué tengo libre hoy?','¿Qué huecos libres tengo hoy?'],['Mueve lo pendiente','Mueve a huecos libres los eventos pasados que no marqué como hechos.'],['Revisión de la semana','Haz la revisión de mi semana: qué cumplí, qué quedó pendiente y cómo acomodarías lo pendiente. No agendes nada hasta que te lo confirme.']];
 $('chips').innerHTML=CHIPS.map((c,i)=>`<button type="button" data-i="${i}">${c[0]}</button>`).join('');
 $('chips').onclick=e=>{const b=e.target.closest('button');if(b)ask(CHIPS[+b.dataset.i][1])};
-$('ask').onsubmit=e=>{e.preventDefault();dictated=false;const q=$('q').value.trim();if(q){$('q').value='';ask(q)}};
+$('ask').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(q){$('q').value='';ask(q)}};
 function bubble(cls,text){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;$('msgs').append(d);$('msgs').scrollTop=$('msgs').scrollHeight;return d}
 const evOut=e=>({id:e.id,titulo:e.title,fecha:e.date,inicio:e.start,fin:e.end,hecho:!!e.done});
 const TOOLS=[
@@ -470,7 +469,7 @@ async function ask(q){
   const sm=await getSample();
   if(!sm){
     if(!getKey()){out.className='m n';out.textContent='Para usar el asistente aquí, agrega tu clave de API en Ajustes (el engrane).';msgs.pop();busyAsk=false;return}
-    try{const t=await apiAsk(q,out);out.textContent=t;msgs.push({role:'assistant',content:t});busyAsk=false;speak(t);dictated=false}
+    try{const t=await apiAsk(q,out);out.textContent=t;msgs.push({role:'assistant',content:t});busyAsk=false}
     catch(e){msgs.pop();out.className='m n';out.textContent=e?.msg||'No pude responder. Intenta de nuevo.';busyAsk=false}
     saveHot();return;
   }
@@ -478,7 +477,7 @@ async function ask(q){
   while(input.length&&input[0].role!=='user')input.shift();
   try{
     const r=await sm(input,{cache:false,tools:TOOLS,onText:({text})=>{out.textContent=text;$('msgs').scrollTop=$('msgs').scrollHeight}});
-    out.textContent=r.text||'Listo.';msgs.push({role:'assistant',content:out.textContent});busyAsk=false;speak(out.textContent);dictated=false;
+    out.textContent=r.text||'Listo.';msgs.push({role:'assistant',content:out.textContent});busyAsk=false;
   }catch(e){
     msgs.pop();out.className='m n';
     out.textContent=e?.code==='rate_limited'?'Llegaste al límite por ahora. Intenta en un rato.':e?.code==='not_granted'?'El asistente necesita tu permiso para usar Claude.':'No pude responder. Intenta de nuevo.';
@@ -487,35 +486,7 @@ async function ask(q){
   busyAsk=false;saveHot();
 }
 function saveHot(){}
-/* ---------- voz ---------- */
-const webVoice='speechSynthesis' in window&&typeof SpeechSynthesisUtterance!=='undefined';
-let dic=null,tts=null,voiceOn=false,dictated=false,recBase='';
-try{voiceOn=localStorage.getItem('mi-semana-voz')==='1'}catch{}
-function setVoz(v){voiceOn=v;$('voz').setAttribute('aria-pressed',v);$('voz').textContent=v?'Voz encendida':'Voz apagada';try{localStorage.setItem('mi-semana-voz',v?'1':'0')}catch{}if(!v){tts?.stop?.();if(webVoice)try{speechSynthesis.cancel()}catch{}}}
-async function speak(text){if(!(voiceOn||dictated))return;if(!tts&&webVoice){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text));u.lang='es-MX';speechSynthesis.speak(u)}catch{}return}if(!tts)return;try{await tts.speak(String(text).slice(0,2000))}catch(e){if(e?.code==='not_granted'){tts=null;$('voz').hidden=true}}}
-$('voz').onclick=()=>setVoz(!voiceOn);
-$('mic').onclick=()=>{
-  if(!dic)return;
-  if($('mic').classList.contains('rec')){dic.stop().catch(()=>{});return}
-  recBase=$('q').value.trim();
-  dic.start().catch(e=>{if(e?.code==='not_granted'){$('mic').hidden=true;dic=null}});
-};
-if(webVoice){$('voz').hidden=false;setVoz(voiceOn)}
-(async()=>{
-  const C=window.claude;if(!C?.use)return;
-  try{tts=await C.use('tts')}catch{}
-  if(tts){$('voz').hidden=false;setVoz(voiceOn);try{speechSynthesis.cancel()}catch{}}
-  try{dic=await C.use('dictation')}catch{}
-  if(!dic)return;
-  $('mic').hidden=false;
-  dic.onPartial(({text})=>{$('q').value=(recBase?recBase+' ':'')+text});
-  dic.onFinal(({text})=>{recBase=(recBase?recBase+' ':'')+text;$('q').value=recBase});
-  dic.onState(({state})=>{
-    const on=state==='listening';$('mic').classList.toggle('rec',on);$('mic').setAttribute('aria-label',on?'Dejar de dictar':'Dictar');
-    if(on)tts?.stop?.();
-    if(!on&&state==='idle'){const q=$('q').value.trim();if(q&&!busyAsk){$('q').value='';recBase='';dictated=true;ask(q)}}
-  });
-})();
+
 const h=window.claude?.hot;
 h?.snapshot?.(()=>({week:S.week,msgs,draft:$('q').value}));
 const start=d=>{if(d?.week)S.week=d.week;if(Array.isArray(d?.msgs)){msgs=d.msgs;msgs.forEach(m=>bubble(m.role==='user'?'u':'a',m.content))}if(d?.draft)$('q').value=d.draft;render();initStore()};
