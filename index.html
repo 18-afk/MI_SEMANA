@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mi semana</title>
-<meta name="claude:search" content="Planificador semanal personal con asistente de IA que agenda eventos, acomoda tareas en huecos libres y propone el plan del día. Muestra la semana en columnas, tareas con prioridad, hábitos con racha y bloques fijos. Puede mandar los eventos al Calendario del iPhone con avisos. Fuera de Claude el asistente funciona con una clave de API propia. Diseño de vidrio translúcido estilo liquid glass sobre un fondo de color. Agenda, organizador, planner, calendario semanal.">
+<meta name="claude:search" content="Planificador semanal personal con asistente de IA que agenda eventos, acomoda tareas en huecos libres y propone el plan del día. Muestra la semana en columnas, tareas con prioridad, hábitos con racha y bloques fijos. Tiene micrófono para dictar, notificaciones y se instala en el inicio del iPhone. Puede mandar los eventos al Calendario del iPhone con avisos. Fuera de Claude el asistente funciona con una clave de API propia. Diseño de vidrio translúcido estilo liquid glass sobre un fondo de color. Agenda, organizador, planner, calendario semanal.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi semana">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1da1ff">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -105,6 +112,9 @@ dialog label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 .wd{display:flex;gap:6px;flex-wrap:wrap}.wd label{margin:0;display:flex;align-items:center;gap:4px;min-height:36px;padding:0 10px;border-radius:12px;border:1px solid var(--line);color:var(--ink);font-size:14px}
 #toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:8px 8px 8px 18px;border-radius:999px;display:none;align-items:center;gap:10px;z-index:20}
 #toast.on{display:flex}
+#mic.rec{background:var(--acc);color:#fff;border-color:transparent}
+@media(prefers-reduced-motion:no-preference){#mic.rec{animation:pulse 1.2s ease-in-out infinite}}@keyframes pulse{50%{transform:scale(1.08)}}
+.sec{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
 @media(prefers-reduced-motion:no-preference){.pill,.it,.chips button{transition:transform .15s}.pill:active,.chips button:active{transform:scale(.96)}}
 </style>
@@ -119,7 +129,7 @@ dialog label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
   <button class="pill ic" id="prev" aria-label="Semana anterior"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
   <button class="pill" id="hoy">Hoy</button>
   <button class="pill ic" id="next" aria-label="Semana siguiente"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
-  <button class="pill ic" id="cfg" aria-label="Bloques fijos y ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <button class="pill ic" id="cfg" aria-label="Ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <button class="pill pri" id="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Evento</button>
 </header>
 <main>
@@ -136,7 +146,7 @@ dialog label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
     <h2>Asistente</h2>
     <div id="msgs" aria-live="polite"><div class="m a">Hola. Dime qué quieres agendar o pídeme que planifique tu día. Puedo crear eventos, acomodar tus tareas en huecos libres y mover lo pendiente.</div></div>
     <div class="chips" id="chips"></div>
-    <form class="ask" id="ask"><input class="in" id="q" placeholder="Ej. agéndame gimnasio 3 veces esta semana" autocomplete="off"><button class="pill pri ic" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+    <form class="ask" id="ask"><button type="button" class="pill ic" id="mic" hidden aria-label="Dictar"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input class="in" id="q" placeholder="Ej. agéndame gimnasio 3 veces esta semana" autocomplete="off"><button class="pill pri ic" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
   </section>
   <section class="g" id="weekBox">
     <div class="wk-h"><h2 id="wkT">Esta semana</h2><button type="button" class="sm cal" id="calWeek" hidden>Enviar al Calendario</button></div>
@@ -164,7 +174,20 @@ dialog label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
   <div class="acts"><button type="button" class="pill cal" id="eCal" hidden>Al Calendario</button><button type="button" class="pill" id="eDel">Eliminar</button><button type="button" class="pill" id="eCancel">Cancelar</button><button class="pill pri" id="eSave">Guardar</button></div>
 </form></dialog>
 
-<dialog id="dCfg"><form class="g" id="fCfg" method="dialog">
+<dialog id="dCfg"><form class="g" id="fCfg" method="dialog" style="max-height:85vh;overflow-y:auto">
+  <h2 style="font-size:24px">Ajustes</h2>
+  <div>
+  <h2>Mi día</h2>
+  <div class="two"><div><label for="cStart">Empieza a las</label><input class="in" type="time" id="cStart"></div><div><label for="cEnd">Termina a las</label><input class="in" type="time" id="cEnd"></div></div>
+  <p class="note">El asistente solo agenda dentro de este horario.</p>
+  </div>
+  <div class="sec">
+  <h2>Avisos</h2>
+  <label for="cAlarm">Avisarme antes de cada evento</label><select class="in" id="cAlarm"><option value="0">A la hora</option><option value="5">5 min antes</option><option value="10">10 min antes</option><option value="15">15 min antes</option><option value="30">30 min antes</option><option value="60">1 h antes</option></select>
+  <div class="acts" style="justify-content:flex-start"><button type="button" class="pill" id="nBtn">Activar notificaciones</button></div>
+  <p class="note" id="nSt">Las notificaciones de la app llegan mientras la app está abierta o recién usada. Para avisos seguros aunque esté cerrada, usa "Enviar al Calendario": el iPhone te avisa con la alarma del Calendario.</p>
+  </div>
+  <div class="sec">
   <h2>Bloques fijos</h2>
   <p class="note" style="margin-top:0">Horas que el asistente respeta al agendar: sueño, trabajo, comidas.</p>
   <div class="tl" id="bList" style="display:grid;gap:8px;margin:10px 0"></div>
@@ -172,17 +195,17 @@ dialog label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
   <div class="two"><div><label for="bStart">Desde</label><input class="in" type="time" id="bStart" value="09:00"></div><div><label for="bEnd">Hasta</label><input class="in" type="time" id="bEnd" value="18:00"></div></div>
   <label>Días</label><div class="wd" id="bDays"></div>
   <div class="acts"><button type="button" class="pill" id="bAdd">Agregar bloque</button></div>
-  <h2 style="margin-top:18px">Avisos</h2>
-  <label for="cAlarm">Avisarme antes de cada evento</label><select class="in" id="cAlarm"><option value="0">A la hora</option><option value="5">5 min antes</option><option value="10">10 min antes</option><option value="15">15 min antes</option><option value="30">30 min antes</option><option value="60">1 h antes</option></select>
-  <p class="note">Los avisos llegan cuando mandas tus eventos al Calendario del iPhone con "Enviar al Calendario".</p>
-  <h2 style="margin-top:18px">Mi día</h2>
-  <div class="two"><div><label for="cStart">Empieza a las</label><input class="in" type="time" id="cStart"></div><div><label for="cEnd">Termina a las</label><input class="in" type="time" id="cEnd"></div></div>
-  <div id="kBox">
-  <h2 style="margin-top:18px">Asistente fuera de Claude</h2>
-  <p class="note" style="margin-top:0">Para usar el asistente cuando abres la app desde GitHub u otra página, pega tu clave de API de Anthropic. Se guarda solo en este navegador y se usa para hablar directo con Claude. El uso se cobra a tu cuenta de Anthropic.</p>
+  </div>
+  <div class="sec" id="kBox">
+  <h2>Asistente fuera de Claude</h2>
+  <p class="note" style="margin-top:0">Para usar el asistente cuando abres la app desde GitHub, pega tu clave de API de Anthropic. Se guarda solo en este navegador. El uso se cobra a tu cuenta de Anthropic.</p>
   <label for="kIn">Clave de API</label><input class="in" type="password" id="kIn" autocomplete="off" placeholder="sk-ant-…">
   <div class="acts"><button type="button" class="pill" id="kDel">Borrar clave</button><button type="button" class="pill" id="kSave">Guardar clave</button></div>
   <p class="note" id="kSt"></p>
+  </div>
+  <div class="sec" id="instBox">
+  <h2>Ponla en tu inicio</h2>
+  <p class="note" style="margin-top:0">En Safari toca Compartir y luego "Agregar a inicio". Se abre como app, a pantalla completa y con su ícono. Para ver tu agenda en un widget, envía tus eventos al Calendario y agrega el widget de Calendario a tu inicio.</p>
   </div>
   <div class="acts"><button class="pill pri" id="cSave">Listo</button></div>
 </form></dialog>
@@ -383,7 +406,7 @@ $('hList').onclick=e=>{
   const log={...(h.log||{})};if(log[b.dataset.d])delete log[b.dataset.d];else log[b.dataset.d]=1;put({...h,log});
 };
 $('bDays').innerHTML=DAYS.map((d,i)=>`<label><input type="checkbox" id="bd${i}" value="${i}"${i<5?' checked':''}>${d}</label>`).join('');
-$('cfg').onclick=()=>{$('cAlarm').value=String(S.cfg.alarm??10);$('kSt').textContent=getKey()?'Ya tienes una clave guardada en este navegador.':'';$('cStart').value=S.cfg.dayStart;$('cEnd').value=S.cfg.dayEnd;renderBlocks();$('dCfg').showModal()};
+$('cfg').onclick=()=>{nStatus();$('cAlarm').value=String(S.cfg.alarm??10);$('kSt').textContent=getKey()?'Ya tienes una clave guardada en este navegador.':'';$('cStart').value=S.cfg.dayStart;$('cEnd').value=S.cfg.dayEnd;renderBlocks();$('dCfg').showModal()};
 $('bAdd').onclick=()=>{const t=$('bTitle').value.trim();const days=[...$('bDays').querySelectorAll('input:checked')].map(x=>+x.value);if(!t||!days.length){$('bTitle').reportValidity();return}put({id:uid(),kind:'block',title:t,start:$('bStart').value,end:$('bEnd').value,days});$('bTitle').value='';renderBlocks()};
 $('bList').onclick=e=>{const b=e.target.closest('[data-act=bdel]');if(!b)return;del(b.closest('[data-id]').dataset.id);renderBlocks()};
 $('fCfg').onsubmit=e=>{e.preventDefault();const s=$('cStart').value,en=$('cEnd').value;const al=+$('cAlarm').value;if(isT(s)&&isT(en)&&toMin(en)>toMin(s)&&(s!==S.cfg.dayStart||en!==S.cfg.dayEnd||al!==S.cfg.alarm)){S.cfg={...S.cfg,dayStart:s,dayEnd:en,alarm:al};saveCfg();render()}$('dCfg').close()};
@@ -409,6 +432,70 @@ function sendCal(evs,name){
 }
 $('calWeek').onclick=()=>{const t=today(),n=nowMin();sendCal(weekDates().flatMap(evOn).filter(e=>!e.done&&(e.date>t||(e.date===t&&toMin(e.start)>n))),'mi-semana')};
 $('eCal').onclick=()=>{const e=S.items.get(editId);if(e)sendCal([e],'evento')};
+
+/* ---------- notificaciones ---------- */
+let swReg=null;
+const nOk=()=>{try{return localStorage.getItem('mi-semana-notif')==='1'&&typeof Notification!=='undefined'&&Notification.permission==='granted'}catch{return false}};
+if(!inClaude&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').then(r=>swReg=r).catch(()=>{});
+function nStatus(){
+  const canN=typeof Notification!=='undefined'&&'serviceWorker' in navigator&&!inClaude;
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  $('nBtn').hidden=!canN;
+  if(inClaude){$('nSt').textContent='Las notificaciones funcionan en la versión de GitHub agregada a tu inicio.';return}
+  if(!canN){$('nSt').textContent=ios&&!standalone?'Para activar notificaciones en el iPhone, primero agrega la app a tu inicio (abajo te digo cómo) y ábrela desde ese ícono.':'Este navegador no permite notificaciones.';return}
+  $('nBtn').textContent=nOk()?'Desactivar notificaciones':'Activar notificaciones';
+  $('nSt').textContent=nOk()?'Notificaciones activas en este dispositivo. Llegan mientras la app está abierta o recién usada; para avisos con la app cerrada usa "Enviar al Calendario".':Notification.permission==='denied'?'Bloqueaste las notificaciones. Actívalas en Ajustes del iPhone > Notificaciones > Mi semana.':'Te aviso de cada evento según el tiempo que elegiste arriba.';
+}
+$('nBtn').onclick=async()=>{
+  if(nOk()){try{localStorage.setItem('mi-semana-notif','0')}catch{}nStatus();return}
+  let p='default';try{p=await Notification.requestPermission()}catch{}
+  if(p==='granted'){try{localStorage.setItem('mi-semana-notif','1')}catch{}notify('Notificaciones activas','Te avisaré antes de tus eventos.','test')}
+  nStatus();
+};
+async function notify(title,body,tag){
+  try{const r=swReg||await navigator.serviceWorker?.ready;if(r)await r.showNotification(title,{body,tag,icon:'icon-192.png',badge:'icon-192.png'});else new Notification(title,{body,tag})}catch{}
+}
+function checkNotif(){
+  if(!nOk())return;
+  const t=today(),n=nowMin(),al=+(S.cfg.alarm??10);let sent={};
+  try{sent=JSON.parse(localStorage.getItem('mi-semana-sent')||'{}')}catch{}
+  for(const e of evOn(t)){
+    const k=e.id+'@'+e.date+e.start,at=toMin(e.start)-al;
+    if(e.done||sent[k]||n<at||n>toMin(e.start)+5)continue;
+    notify(e.title,(al&&n<toMin(e.start)?'En '+(toMin(e.start)-n)+' min, a las ':'Ahora, ')+e.start+'–'+e.end,e.id);sent[k]=t;
+  }
+  for(const k in sent)if(sent[k]<t)delete sent[k];
+  try{localStorage.setItem('mi-semana-sent',JSON.stringify(sent))}catch{}
+}
+setInterval(checkNotif,30000);setTimeout(checkNotif,3000);
+$('instBox').hidden=inClaude;$('kBox').hidden=inClaude;
+
+/* ---------- micrófono ---------- */
+{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  let rec=null,on=false,base='',dic=null;
+  const setOn=v=>{on=v;$('mic').classList.toggle('rec',v);$('mic').setAttribute('aria-label',v?'Dejar de dictar':'Dictar')};
+  if(SR&&!inClaude){
+    $('mic').hidden=false;
+    $('mic').onclick=()=>{
+      if(on){rec?.stop();return}
+      rec=new SR();rec.lang='es-MX';rec.interimResults=true;rec.continuous=true;
+      base=$('q').value.trim();
+      rec.onresult=ev=>{let fin='',tmp='';for(let i=0;i<ev.results.length;i++){const r=ev.results[i];if(r.isFinal)fin+=r[0].transcript;else tmp+=r[0].transcript}$('q').value=[base,(fin+' '+tmp).trim()].filter(Boolean).join(' ')};
+      rec.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed')toast('Permite el micrófono para dictar',false)};
+      rec.onend=()=>{setOn(false);$('q').focus()};
+      try{rec.start();setOn(true)}catch{setOn(false)}
+    };
+  }else if(inClaude){
+    window.claude.use('dictation').then(d=>{
+      if(!d)return;dic=d;$('mic').hidden=false;
+      d.onPartial(({text})=>{$('q').value=[base,text].filter(Boolean).join(' ')});
+      d.onFinal(({text})=>{base=[base,text].filter(Boolean).join(' ');$('q').value=base});
+      d.onState(({state})=>setOn(state==='listening'));
+      $('mic').onclick=()=>{if(on){dic.stop().catch(()=>{});return}base=$('q').value.trim();dic.start().catch(e=>{if(e?.code==='not_granted')$('mic').hidden=true})};
+    }).catch(()=>{});
+  }
+}
 
 /* ---------- assistant ---------- */
 const CHIPS=[['Planifica mi día','Planifica mi día de hoy: revisa mi agenda, mis tareas pendientes y mis huecos libres. Propón un horario con mis 3 prioridades y agéndalo.'],['¿Qué tengo libre hoy?','¿Qué huecos libres tengo hoy?'],['Mueve lo pendiente','Mueve a huecos libres los eventos pasados que no marqué como hechos.'],['Revisión de la semana','Haz la revisión de mi semana: qué cumplí, qué quedó pendiente y cómo acomodarías lo pendiente. No agendes nada hasta que te lo confirme.']];

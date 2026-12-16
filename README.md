@@ -5,6 +5,9 @@ Planificador semanal personal con asistente, diseño estilo liquid glass.
 - Vista de la semana por días, eventos, tareas con prioridad, hábitos con racha y bloques fijos.
 - Asistente que agenda eventos, acomoda tareas en huecos libres y planifica el día.
 - Manda tus eventos al Calendario del iPhone con aviso antes de cada uno (botón "Enviar al Calendario", en la versión de GitHub).
+- Micrófono para dictarle al asistente (se escribe solo lo que dices).
+- Notificaciones antes de cada evento y pantalla de Ajustes (horario del día, avisos, bloques fijos, clave del asistente).
+- Se instala en el inicio del iPhone: en Safari, Compartir > Agregar a inicio.
 - Funciona en el navegador de iPhone, iPad, Android y computadora.
 
 ## Cómo se usa
