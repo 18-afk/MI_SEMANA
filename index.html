@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mi semana</title>
-<meta name="claude:search" content="Planificador semanal personal con asistente de IA que agenda eventos, acomoda tareas en huecos libres y propone el plan del día. Muestra la semana en columnas, tareas con prioridad, hábitos con racha y bloques fijos. Se le puede dictar y contesta en voz alta. Diseño de vidrio translúcido estilo liquid glass sobre un fondo de color. Agenda, organizador, planner, calendario semanal.">
+<meta name="claude:search" content="Planificador semanal personal con asistente de IA que agenda eventos, acomoda tareas en huecos libres y propone el plan del día. Muestra la semana en columnas, tareas con prioridad, hábitos con racha y bloques fijos. Se le puede dictar y contesta en voz alta; fuera de Claude funciona con una clave de API propia. Diseño de vidrio translúcido estilo liquid glass sobre un fondo de color. Agenda, organizador, planner, calendario semanal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -17,6 +17,7 @@
 --b1:light-dark(#5cc2ff,#0f5fbf);--b2:light-dark(#ff9a72,#c2410c);--b3:light-dark(#ff86bd,#9d174d);--b4:light-dark(#6ee7c8,#0f766e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{min-height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 .sky{position:fixed;inset:0;z-index:-1;overflow:hidden;background:var(--bg)}
@@ -174,6 +175,13 @@ dialog label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
   <div class="acts"><button type="button" class="pill" id="bAdd">Agregar bloque</button></div>
   <h2 style="margin-top:18px">Mi día</h2>
   <div class="two"><div><label for="cStart">Empieza a las</label><input class="in" type="time" id="cStart"></div><div><label for="cEnd">Termina a las</label><input class="in" type="time" id="cEnd"></div></div>
+  <div id="kBox">
+  <h2 style="margin-top:18px">Asistente fuera de Claude</h2>
+  <p class="note" style="margin-top:0">Para usar el asistente cuando abres la app desde GitHub u otra página, pega tu clave de API de Anthropic. Se guarda solo en este navegador y se usa para hablar directo con Claude. El uso se cobra a tu cuenta de Anthropic.</p>
+  <label for="kIn">Clave de API</label><input class="in" type="password" id="kIn" autocomplete="off" placeholder="sk-ant-…">
+  <div class="acts"><button type="button" class="pill" id="kDel">Borrar clave</button><button type="button" class="pill" id="kSave">Guardar clave</button></div>
+  <p class="note" id="kSt"></p>
+  </div>
   <div class="acts"><button class="pill pri" id="cSave">Listo</button></div>
 </form></dialog>
 
@@ -373,7 +381,7 @@ $('hList').onclick=e=>{
   const log={...(h.log||{})};if(log[b.dataset.d])delete log[b.dataset.d];else log[b.dataset.d]=1;put({...h,log});
 };
 $('bDays').innerHTML=DAYS.map((d,i)=>`<label><input type="checkbox" id="bd${i}" value="${i}"${i<5?' checked':''}>${d}</label>`).join('');
-$('cfg').onclick=()=>{$('cStart').value=S.cfg.dayStart;$('cEnd').value=S.cfg.dayEnd;renderBlocks();$('dCfg').showModal()};
+$('cfg').onclick=()=>{$('kSt').textContent=getKey()?'Ya tienes una clave guardada en este navegador.':'';$('cStart').value=S.cfg.dayStart;$('cEnd').value=S.cfg.dayEnd;renderBlocks();$('dCfg').showModal()};
 $('bAdd').onclick=()=>{const t=$('bTitle').value.trim();const days=[...$('bDays').querySelectorAll('input:checked')].map(x=>+x.value);if(!t||!days.length){$('bTitle').reportValidity();return}put({id:uid(),kind:'block',title:t,start:$('bStart').value,end:$('bEnd').value,days});$('bTitle').value='';renderBlocks()};
 $('bList').onclick=e=>{const b=e.target.closest('[data-act=bdel]');if(!b)return;del(b.closest('[data-id]').dataset.id);renderBlocks()};
 $('fCfg').onsubmit=e=>{e.preventDefault();const s=$('cStart').value,en=$('cEnd').value;if(isT(s)&&isT(en)&&toMin(en)>toMin(s)&&(s!==S.cfg.dayStart||en!==S.cfg.dayEnd)){S.cfg={...S.cfg,dayStart:s,dayEnd:en};saveCfg();render()}$('dCfg').close()};
@@ -407,19 +415,65 @@ const TOOLS=[
  {name:'mover_pendiente',description:'Mueve un evento pasado no hecho al siguiente hueco libre.',inputSchema:{type:'object',properties:{id:{type:'string'}},required:['id']},
   execute:({id})=>{const r=moveLate(id);if(!r)throw new Error('No se pudo mover');return r}}
 ];
-function context(){
+const SYS=`Eres el asistente de planificación dentro de la app "Mi semana". Respondes en español, breve, cálido y en texto plano sin Markdown ni asteriscos. Usa las herramientas para consultar y cambiar la agenda; nunca inventes eventos. Antes de agendar revisa huecos libres y respeta los bloques fijos. Usa horas de 24 h (HH:MM) y fechas YYYY-MM-DD en las herramientas, pero al usuario háblale con horas tipo "5 pm" y días por nombre. Cuando agendes, resume qué quedó y dónde. Si el pedido es ambiguo, elige lo más razonable y dilo. La semana va de lunes a domingo.`;
+function nowText(){
   const d=new Date(),t=today();
-  return `Eres el asistente de planificación dentro de la app "Mi semana". Respondes en español, breve, cálido y en texto plano sin Markdown ni asteriscos. Usa las herramientas para consultar y cambiar la agenda; nunca inventes eventos. Antes de agendar revisa huecos libres y respeta los bloques fijos. Usa horas de 24 h (HH:MM) y fechas YYYY-MM-DD en las herramientas, pero al usuario háblale con horas tipo "5 pm" y días por nombre. Cuando agendes, resume qué quedó y dónde. Si el pedido es ambiguo, elige lo más razonable y dilo.
-Ahora: ${DAYL[dow(t)]} ${t}, ${pad(d.getHours())}:${pad(d.getMinutes())}. La semana va de lunes a domingo. Horario del día: ${S.cfg.dayStart} a ${S.cfg.dayEnd}.
+  return `Ahora: ${DAYL[dow(t)]} ${t}, ${pad(d.getHours())}:${pad(d.getMinutes())}. Horario del día: ${S.cfg.dayStart} a ${S.cfg.dayEnd}.
 Eventos pasados sin hacer: ${all('event').filter(late).length}. Tareas pendientes: ${all('task').filter(x=>!x.done).length}.`;
 }
+const context=()=>SYS+'\n'+nowText();
+/* ---------- asistente con clave propia (fuera de Claude) ---------- */
+const getKey=()=>{try{return localStorage.getItem('mi-semana-key')||''}catch{return''}};
+let AnthropicMod=null,apiMsgs=[];
+async function apiAsk(q,out){
+  if(!AnthropicMod){try{AnthropicMod=(await import(new URL('anthropic-sdk.js',location.href).href)).default}catch{AnthropicMod=(await import('https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.16.0/+esm')).default}}
+  const Anthropic=AnthropicMod;
+  const client=new Anthropic({apiKey:getKey(),dangerouslyAllowBrowser:true});
+  const tools=TOOLS.map(t=>({name:t.name,description:t.description,input_schema:t.inputSchema}));
+  const mark=apiMsgs.length;
+  apiMsgs.push({role:'user',content:nowText()+'\n\nMensaje del usuario: '+q});
+  try{
+    for(let i=0;i<12;i++){
+      const r=await client.beta.messages.create({model:'claude-opus-5-5',max_tokens:16000,system:SYS,messages:apiMsgs,tools,output_config:{effort:'low'},betas:['server-side-fallback-2026-07-01'],fallbacks:'default'});
+      if(r.stop_reason==='refusal'){apiMsgs.length=mark;return'No puedo ayudarte con eso.'}
+      apiMsgs.push({role:'assistant',content:r.content});
+      const text=r.content.filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
+      if(text)out.textContent=text;
+      const uses=r.content.filter(b=>b.type==='tool_use');
+      if(r.stop_reason!=='tool_use'||!uses.length)return text||'Listo.';
+      const results=[];
+      for(const u of uses){
+        const t=TOOLS.find(x=>x.name===u.name);
+        try{if(!t)throw new Error('Herramienta desconocida');results.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(await t.execute(u.input||{}))})}
+        catch(e){results.push({type:'tool_result',tool_use_id:u.id,content:String(e?.message||e),is_error:true})}
+      }
+      apiMsgs.push({role:'user',content:results});
+    }
+    return 'Listo.';
+  }catch(e){
+    apiMsgs.length=mark;
+    if(e instanceof Anthropic.AuthenticationError)throw{msg:'Tu clave de API no es válida. Revísala en Ajustes.'};
+    if(e instanceof Anthropic.PermissionDeniedError)throw{msg:'Tu clave no tiene permiso. Revisa tu cuenta de Anthropic.'};
+    if(e instanceof Anthropic.RateLimitError)throw{msg:'Llegaste al límite por ahora. Intenta en un rato.'};
+    if(e instanceof Anthropic.APIError&&e.status===400)throw{msg:'Claude no aceptó la petición. Si no tienes saldo en tu cuenta de Anthropic, agrégalo en platform.claude.com.'};
+    if(e instanceof Anthropic.APIError)throw{msg:'Error del servicio de Claude ('+e.status+'). Intenta de nuevo.'};
+    throw{msg:'No pude conectar con Claude. Revisa tu internet.'};
+  }
+}
+$('kSave').onclick=()=>{const k=$('kIn').value.trim();if(!k)return;try{localStorage.setItem('mi-semana-key',k)}catch{}$('kIn').value='';$('kSt').textContent='Clave guardada en este navegador.'};
+$('kDel').onclick=()=>{try{localStorage.removeItem('mi-semana-key')}catch{}$('kIn').value='';$('kSt').textContent='Clave borrada.'};
 async function getSample(){if(sample!==null)return sample;try{sample=window.claude?.use?await window.claude.use('sample'):false}catch{sample=false}return sample||=false}
 async function ask(q){
   if(busyAsk)return;busyAsk=true;
   bubble('u',q);msgs.push({role:'user',content:q});
   const out=bubble('a','Pensando…');
   const sm=await getSample();
-  if(!sm){out.className='m n';out.textContent='El asistente no está disponible en esta vista. Abre la app desde Claude para usarlo.';msgs.pop();busyAsk=false;return}
+  if(!sm){
+    if(!getKey()){out.className='m n';out.textContent='Para usar el asistente aquí, agrega tu clave de API en Ajustes (el engrane).';msgs.pop();busyAsk=false;return}
+    try{const t=await apiAsk(q,out);out.textContent=t;msgs.push({role:'assistant',content:t});busyAsk=false;speak(t);dictated=false}
+    catch(e){msgs.pop();out.className='m n';out.textContent=e?.msg||'No pude responder. Intenta de nuevo.';busyAsk=false}
+    saveHot();return;
+  }
   const input=msgs.slice(-12).map((m,i,arr)=>i===arr.length-1?{role:'user',content:context()+'\n\nMensaje del usuario: '+m.content}:m);
   while(input.length&&input[0].role!=='user')input.shift();
   try{
@@ -434,10 +488,11 @@ async function ask(q){
 }
 function saveHot(){}
 /* ---------- voz ---------- */
+const webVoice='speechSynthesis' in window&&typeof SpeechSynthesisUtterance!=='undefined';
 let dic=null,tts=null,voiceOn=false,dictated=false,recBase='';
 try{voiceOn=localStorage.getItem('mi-semana-voz')==='1'}catch{}
-function setVoz(v){voiceOn=v;$('voz').setAttribute('aria-pressed',v);$('voz').textContent=v?'Voz encendida':'Voz apagada';try{localStorage.setItem('mi-semana-voz',v?'1':'0')}catch{}if(!v)tts?.stop?.()}
-async function speak(text){if(!tts||!(voiceOn||dictated))return;try{await tts.speak(String(text).slice(0,2000))}catch(e){if(e?.code==='not_granted'){tts=null;$('voz').hidden=true}}}
+function setVoz(v){voiceOn=v;$('voz').setAttribute('aria-pressed',v);$('voz').textContent=v?'Voz encendida':'Voz apagada';try{localStorage.setItem('mi-semana-voz',v?'1':'0')}catch{}if(!v){tts?.stop?.();if(webVoice)try{speechSynthesis.cancel()}catch{}}}
+async function speak(text){if(!(voiceOn||dictated))return;if(!tts&&webVoice){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text));u.lang='es-MX';speechSynthesis.speak(u)}catch{}return}if(!tts)return;try{await tts.speak(String(text).slice(0,2000))}catch(e){if(e?.code==='not_granted'){tts=null;$('voz').hidden=true}}}
 $('voz').onclick=()=>setVoz(!voiceOn);
 $('mic').onclick=()=>{
   if(!dic)return;
@@ -445,10 +500,11 @@ $('mic').onclick=()=>{
   recBase=$('q').value.trim();
   dic.start().catch(e=>{if(e?.code==='not_granted'){$('mic').hidden=true;dic=null}});
 };
+if(webVoice){$('voz').hidden=false;setVoz(voiceOn)}
 (async()=>{
   const C=window.claude;if(!C?.use)return;
   try{tts=await C.use('tts')}catch{}
-  if(tts){$('voz').hidden=false;setVoz(voiceOn)}
+  if(tts){$('voz').hidden=false;setVoz(voiceOn);try{speechSynthesis.cancel()}catch{}}
   try{dic=await C.use('dictation')}catch{}
   if(!dic)return;
   $('mic').hidden=false;

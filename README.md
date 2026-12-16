@@ -11,4 +11,12 @@ Planificador semanal personal con asistente, diseño estilo liquid glass.
 
 La versión completa vive como artifact en Claude: ahí se guardan los datos en tu cuenta y funciona el asistente.
 
-Si abres `index.html` fuera de Claude (por ejemplo con GitHub Pages), la app funciona y guarda los datos solo en ese navegador, pero el asistente no está disponible.
+Si abres la app fuera de Claude (por ejemplo con GitHub Pages), los datos se guardan solo en ese navegador. Para usar el asistente ahí:
+
+1. Entra a https://platform.claude.com, crea tu cuenta y agrega saldo (unos pocos dólares alcanzan para mucho uso personal).
+2. En API Keys crea una clave nueva y cópiala.
+3. En la app toca el engrane, pega la clave en "Asistente fuera de Claude" y toca Guardar clave.
+
+La clave se guarda solo en ese navegador y la app la usa para hablar directo con Claude. No la compartas con nadie. Puedes borrarla desde el mismo engrane, o revocarla en platform.claude.com.
+
+`anthropic-sdk.js` es el SDK oficial de Anthropic para JavaScript (`@anthropic-ai/sdk` 1.16.0) empaquetado para el navegador.
